@@ -2,6 +2,7 @@
 
 import { use, useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
+import { BASE_PATH } from "@/lib/basePath";
 
 type Priority = "HIGH" | "MEDIUM" | "LOW";
 
@@ -35,7 +36,7 @@ const PRIORITY_GEM: Record<Priority, string> = {
 };
 
 async function fetchParticipant(token: string): Promise<Participant> {
-  const res = await fetch(`/api/participants/${token}`);
+  const res = await fetch(`${BASE_PATH}/api/participants/${token}`);
   if (!res.ok) {
     throw new Error("Invalid link");
   }
@@ -131,7 +132,7 @@ export default function ParticipantPage({ params }: { params: Promise<{ token: s
       setError("Ponle un nombre al regalo");
       return;
     }
-    const res = await fetch(`/api/participants/${token}/wishlist`, {
+    const res = await fetch(`${BASE_PATH}/api/participants/${token}/wishlist`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(form),
@@ -145,7 +146,7 @@ export default function ParticipantPage({ params }: { params: Promise<{ token: s
   }
 
   async function deleteItem(itemId: string) {
-    await fetch(`/api/participants/${token}/wishlist/${itemId}`, { method: "DELETE" });
+    await fetch(`${BASE_PATH}/api/participants/${token}/wishlist/${itemId}`, { method: "DELETE" });
     load();
   }
 

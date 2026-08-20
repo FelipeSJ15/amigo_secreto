@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { BASE_PATH } from "@/lib/basePath";
 
 export default function CreateGroupPage() {
   const router = useRouter();
@@ -37,7 +38,7 @@ export default function CreateGroupPage() {
     }
 
     setSubmitting(true);
-    const res = await fetch("/api/groups", {
+    const res = await fetch(`${BASE_PATH}/api/groups`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: name.trim(), participantNames }),

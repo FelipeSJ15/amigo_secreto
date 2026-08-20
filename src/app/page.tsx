@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BASE_PATH } from "@/lib/basePath";
+import { addMyGroup, getMyGroups, type MyGroup } from "@/lib/myGroups";
 
 export default function CreateGroupPage() {
   const router = useRouter();
@@ -10,6 +11,14 @@ export default function CreateGroupPage() {
   const [participants, setParticipants] = useState(["", "", ""]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [myGroups, setMyGroups] = useState<MyGroup[]>([]);
+
+  useEffect(() => {
+    // Reading localStorage can only happen after mount; this necessarily
+    // diverges from the server-rendered (empty) markup on first paint.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMyGroups(getMyGroups());
+  }, []);
 
   function updateParticipant(index: number, value: string) {
     setParticipants((prev) => prev.map((p, i) => (i === index ? value : p)));
@@ -52,6 +61,7 @@ export default function CreateGroupPage() {
     }
 
     const { group } = await res.json();
+    addMyGroup({ id: group.id, name: group.name, createdAt: group.createdAt });
     router.push(`/admin/${group.id}`);
   }
 
@@ -66,6 +76,24 @@ export default function CreateGroupPage() {
           Crea tu grupo, agrega jugadores y sortea. Cada quien arma su wishlist.
         </p>
       </div>
+
+      {myGroups.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h2 className="font-pixel text-[10px] text-accent-yellow">MIS GRUPOS</h2>
+          <div className="flex flex-col gap-2">
+            {myGroups.map((g) => (
+              <a
+                key={g.id}
+                href={`${BASE_PATH}/admin/${g.id}`}
+                className="flex items-center justify-between border-2 border-border-hard bg-surface px-3 py-2 text-sm shadow-[3px_3px_0_#000] transition active:translate-x-0.5 active:translate-y-0.5"
+              >
+                <span>{g.name}</span>
+                <span className="font-pixel text-[9px] text-accent-cyan">ADMIN ▸</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
 
       <form
         onSubmit={handleSubmit}

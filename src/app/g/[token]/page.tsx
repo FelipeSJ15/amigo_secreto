@@ -23,10 +23,12 @@ type Participant = {
   assignedTo: (Pick<Participant, "id" | "name"> & { wishlistItems: WishlistItem[] }) | null;
 };
 
+const PRIORITY_ORDER: Priority[] = ["HIGH", "MEDIUM", "LOW"];
+
 const PRIORITY_LABEL: Record<Priority, string> = {
-  HIGH: "ALTA",
-  MEDIUM: "MEDIA",
-  LOW: "BAJA",
+  HIGH: "1",
+  MEDIUM: "2",
+  LOW: "3",
 };
 
 const PRIORITY_GEM: Record<Priority, string> = {
@@ -34,6 +36,14 @@ const PRIORITY_GEM: Record<Priority, string> = {
   MEDIUM: "bg-accent-yellow",
   LOW: "bg-accent-cyan",
 };
+
+const MAX_WISHLIST_ITEMS = 3;
+
+function sortByPriority(items: WishlistItem[]): WishlistItem[] {
+  return [...items].sort(
+    (a, b) => PRIORITY_ORDER.indexOf(a.priority) - PRIORITY_ORDER.indexOf(b.priority),
+  );
+}
 
 async function fetchParticipant(token: string): Promise<Participant> {
   const res = await fetch(`${BASE_PATH}/api/participants/${token}`);
@@ -49,21 +59,23 @@ function ItemCard({ item }: { item: WishlistItem; }) {
     <li className="flex items-center justify-between gap-3 border-2 border-border-hard bg-surface-alt p-3">
       <div className="flex items-center gap-3">
         <span
-          className={`h-3 w-3 flex-shrink-0 border border-black/40 ${PRIORITY_GEM[item.priority]}`}
-          aria-label={`Prioridad ${PRIORITY_LABEL[item.priority]}`}
-        />
+          className={`flex h-6 w-6 flex-shrink-0 items-center justify-center border border-black/40 font-pixel text-[9px] text-[#0d0221] ${PRIORITY_GEM[item.priority]}`}
+          aria-label={`Rango ${PRIORITY_LABEL[item.priority]}`}
+        >
+          {PRIORITY_LABEL[item.priority]}
+        </span>
         <div>
           <div className="text-sm font-medium">{item.title}</div>
-          <div className="flex gap-3 text-xs text-foreground/60">
-            {item.link && (
-              <a href={item.link} target="_blank" rel="noreferrer" className="underline">
-                Ver link
-              </a>
-            )}
-            <span className="font-pixel text-[8px] text-accent-yellow">
-              {PRIORITY_LABEL[item.priority]}
-            </span>
-          </div>
+          {item.link && (
+            <a
+              href={item.link}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs text-foreground/60 underline"
+            >
+              Ver link
+            </a>
+          )}
         </div>
       </div>
       {item.price && (
@@ -125,6 +137,12 @@ export default function ParticipantPage({ params }: { params: Promise<{ token: s
     }
   }, [participant]);
 
+  const usedPriorities = new Set(participant?.wishlistItems.map((item) => item.priority) ?? []);
+  const availablePriorities = PRIORITY_ORDER.filter((p) => !usedPriorities.has(p));
+  const selectedPriority = availablePriorities.includes(form.priority)
+    ? form.priority
+    : availablePriorities[0];
+
   async function addItem(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -132,10 +150,14 @@ export default function ParticipantPage({ params }: { params: Promise<{ token: s
       setError("Ponle un nombre al regalo");
       return;
     }
+    if (!selectedPriority) {
+      setError("Ya tienes tu top 3 completo");
+      return;
+    }
     const res = await fetch(`${BASE_PATH}/api/participants/${token}/wishlist`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify({ ...form, priority: selectedPriority }),
     });
     if (!res.ok) {
       setError("No se pudo agregar el ítem");
@@ -191,7 +213,7 @@ export default function ParticipantPage({ params }: { params: Promise<{ token: s
                 <p className="text-sm">Todavía no agrega ítems a su wishlist.</p>
               ) : (
                 <ul className="flex flex-col gap-2">
-                  {participant.assignedTo.wishlistItems.map((item) => (
+                  {sortByPriority(participant.assignedTo.wishlistItems).map((item) => (
                     <ItemCard key={item.id} item={item} />
                   ))}
                 </ul>
@@ -202,12 +224,14 @@ export default function ParticipantPage({ params }: { params: Promise<{ token: s
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-pixel text-[11px] text-accent-yellow">TU WISHLIST</h2>
+        <h2 className="font-pixel text-[11px] text-accent-yellow">
+          TU TOP {MAX_WISHLIST_ITEMS}
+        </h2>
         {participant.wishlistItems.length === 0 ? (
           <p className="text-sm text-foreground/60">Aún no agregas ítems.</p>
         ) : (
           <ul className="flex flex-col gap-2">
-            {participant.wishlistItems.map((item) => (
+            {sortByPriority(participant.wishlistItems).map((item) => (
               <li key={item.id} className="flex items-center gap-2">
                 <div className="flex-1">
                   <ItemCard item={item} />
@@ -223,47 +247,53 @@ export default function ParticipantPage({ params }: { params: Promise<{ token: s
           </ul>
         )}
 
-        <form
-          onSubmit={addItem}
-          className="flex flex-col gap-2 border-2 border-border-hard bg-surface p-3"
-        >
-          <input
-            value={form.title}
-            onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-            placeholder="Nombre del regalo"
-            className="border-2 border-border-hard bg-surface-alt px-3 py-2 placeholder:text-foreground/40 focus:outline-none focus:ring-2 focus:ring-accent-cyan"
-          />
-          <div className="flex gap-2">
-            <input
-              value={form.link}
-              onChange={(e) => setForm((f) => ({ ...f, link: e.target.value }))}
-              placeholder="Link (opcional)"
-              className="flex-1 border-2 border-border-hard bg-surface-alt px-3 py-2 placeholder:text-foreground/40 focus:outline-none focus:ring-2 focus:ring-accent-cyan"
-            />
-            <input
-              value={form.price}
-              onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
-              placeholder="Precio (opcional)"
-              className="w-28 border-2 border-border-hard bg-surface-alt px-3 py-2 placeholder:text-foreground/40 focus:outline-none focus:ring-2 focus:ring-accent-cyan"
-            />
-          </div>
-          <select
-            value={form.priority}
-            onChange={(e) => setForm((f) => ({ ...f, priority: e.target.value as Priority }))}
-            className="border-2 border-border-hard bg-surface-alt px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+        {availablePriorities.length === 0 ? (
+          <p className="text-sm text-foreground/60">Ya tienes tu top {MAX_WISHLIST_ITEMS} completo 🏆</p>
+        ) : (
+          <form
+            onSubmit={addItem}
+            className="flex flex-col gap-2 border-2 border-border-hard bg-surface p-3"
           >
-            <option value="HIGH">Prioridad alta</option>
-            <option value="MEDIUM">Prioridad media</option>
-            <option value="LOW">Prioridad baja</option>
-          </select>
-          {error && <p className="text-sm text-accent-magenta">{error}</p>}
-          <button
-            type="submit"
-            className="self-start border-2 border-border-hard bg-accent-cyan px-4 py-2 font-pixel text-[10px] text-[#0d0221] shadow-[3px_3px_0_#000] transition active:translate-x-0.5 active:translate-y-0.5 active:shadow-none"
-          >
-            AGREGAR
-          </button>
-        </form>
+            <input
+              value={form.title}
+              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
+              placeholder="Nombre del regalo"
+              className="border-2 border-border-hard bg-surface-alt px-3 py-2 placeholder:text-foreground/40 focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+            />
+            <div className="flex gap-2">
+              <input
+                value={form.link}
+                onChange={(e) => setForm((f) => ({ ...f, link: e.target.value }))}
+                placeholder="Link (opcional)"
+                className="flex-1 border-2 border-border-hard bg-surface-alt px-3 py-2 placeholder:text-foreground/40 focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+              />
+              <input
+                value={form.price}
+                onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
+                placeholder="Precio (opcional)"
+                className="w-28 border-2 border-border-hard bg-surface-alt px-3 py-2 placeholder:text-foreground/40 focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+              />
+            </div>
+            <select
+              value={selectedPriority}
+              onChange={(e) => setForm((f) => ({ ...f, priority: e.target.value as Priority }))}
+              className="border-2 border-border-hard bg-surface-alt px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent-cyan"
+            >
+              {availablePriorities.map((p) => (
+                <option key={p} value={p}>
+                  Rango {PRIORITY_LABEL[p]}
+                </option>
+              ))}
+            </select>
+            {error && <p className="text-sm text-accent-magenta">{error}</p>}
+            <button
+              type="submit"
+              className="self-start border-2 border-border-hard bg-accent-cyan px-4 py-2 font-pixel text-[10px] text-[#0d0221] shadow-[3px_3px_0_#000] transition active:translate-x-0.5 active:translate-y-0.5 active:shadow-none"
+            >
+              AGREGAR
+            </button>
+          </form>
+        )}
       </section>
     </div>
   );

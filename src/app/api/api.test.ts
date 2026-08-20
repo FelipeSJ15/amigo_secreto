@@ -168,4 +168,42 @@ describe("participant + wishlist API", () => {
     const { participant } = await finalView.json();
     expect(participant.wishlistItems).toHaveLength(0);
   });
+
+  it("caps the wishlist at 3 items with unique priorities", async () => {
+    const createRes = await createGroup(
+      jsonRequest({ name: "Top3", participantNames: ["Ana", "Beto", "Caro"] }),
+    );
+    const { group } = await createRes.json();
+    const ana = group.participants.find((p: { name: string }) => p.name === "Ana");
+
+    const dup = await addWishlistItem(jsonRequest({ title: "Uno", priority: "HIGH" }), {
+      params: Promise.resolve({ token: ana.token }),
+    });
+    expect(dup.status).toBe(201);
+
+    const dupPriority = await addWishlistItem(
+      jsonRequest({ title: "Otro", priority: "HIGH" }),
+      { params: Promise.resolve({ token: ana.token }) },
+    );
+    expect(dupPriority.status).toBe(400);
+
+    await addWishlistItem(jsonRequest({ title: "Dos", priority: "MEDIUM" }), {
+      params: Promise.resolve({ token: ana.token }),
+    });
+    await addWishlistItem(jsonRequest({ title: "Tres", priority: "LOW" }), {
+      params: Promise.resolve({ token: ana.token }),
+    });
+
+    const fourth = await addWishlistItem(
+      jsonRequest({ title: "Cuatro", priority: "HIGH" }),
+      { params: Promise.resolve({ token: ana.token }) },
+    );
+    expect(fourth.status).toBe(400);
+
+    const view = await getParticipant(getRequest(), {
+      params: Promise.resolve({ token: ana.token }),
+    });
+    const { participant } = await view.json();
+    expect(participant.wishlistItems).toHaveLength(3);
+  });
 });

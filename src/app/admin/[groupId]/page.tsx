@@ -41,6 +41,32 @@ function fireConfetti() {
   });
 }
 
+async function copyToClipboard(text: string): Promise<boolean> {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // fall through to legacy fallback
+    }
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  document.body.removeChild(textarea);
+  return ok;
+}
+
 export default function AdminPage({ params }: { params: Promise<{ groupId: string }> }) {
   const { groupId } = use(params);
   const [group, setGroup] = useState<Group | null>(null);
@@ -48,7 +74,14 @@ export default function AdminPage({ params }: { params: Promise<{ groupId: strin
   const [drawing, setDrawing] = useState(false);
   const [rollingName, setRollingName] = useState<string | null>(null);
   const [origin] = useState(() => (typeof window !== "undefined" ? window.location.origin : ""));
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const spinIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  async function handleCopy(participantId: string, link: string) {
+    const ok = await copyToClipboard(link);
+    setCopiedId(ok ? participantId : `${participantId}-failed`);
+    setTimeout(() => setCopiedId(null), 1500);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -145,10 +178,14 @@ export default function AdminPage({ params }: { params: Promise<{ groupId: strin
                 <div className="flex items-center gap-2">
                   <code className="max-w-[160px] truncate text-xs text-foreground/50">{link}</code>
                   <button
-                    onClick={() => navigator.clipboard.writeText(link)}
+                    onClick={() => handleCopy(p.id, link)}
                     className="border-2 border-border-hard bg-surface-alt px-2 py-1 text-xs transition active:translate-x-0.5 active:translate-y-0.5"
                   >
-                    Copiar
+                    {copiedId === p.id
+                      ? "¡Copiado! ✓"
+                      : copiedId === `${p.id}-failed`
+                        ? "No se pudo"
+                        : "Copiar"}
                   </button>
                 </div>
               </div>

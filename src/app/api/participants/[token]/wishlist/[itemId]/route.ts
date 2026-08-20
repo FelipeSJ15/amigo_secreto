@@ -31,15 +31,7 @@ export async function PATCH(
   if (typeof body?.title === "string" && body.title.trim()) data.title = body.title.trim();
   if (typeof body?.link === "string") data.link = body.link.trim() || null;
   if (typeof body?.price === "string") data.price = body.price.trim() || null;
-  if (VALID_PRIORITIES.includes(body?.priority)) {
-    const siblings = await prisma.wishlistItem.findMany({
-      where: { participantId: owned.participant.id, id: { not: itemId } },
-    });
-    if (siblings.some((item) => item.priority === body.priority)) {
-      return NextResponse.json({ error: "Ese rango ya está en uso" }, { status: 400 });
-    }
-    data.priority = body.priority;
-  }
+  if (VALID_PRIORITIES.includes(body?.priority)) data.priority = body.priority;
 
   const item = await prisma.wishlistItem.update({ where: { id: itemId }, data });
   return NextResponse.json({ item });

@@ -53,7 +53,7 @@ function ItemCard({ item }: { item: WishlistItem; }) {
           aria-label={`Prioridad ${PRIORITY_LABEL[item.priority]}`}
         />
         <div>
-          <div className="text-sm font-medium">{item.title}</div>
+          <div className="text-sm font-medium text-foreground">{item.title}</div>
           <div className="flex gap-3 text-xs text-foreground/60">
             {item.link && (
               <a href={item.link} target="_blank" rel="noreferrer" className="underline">

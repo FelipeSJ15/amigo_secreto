@@ -1,0 +1,53 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum GroupStatus {
+  DRAFT
+  DRAWN
+}
+
+enum Priority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+model Group {
+  id           String        @id @default(cuid())
+  name         String
+  status       GroupStatus   @default(DRAFT)
+  createdAt    DateTime      @default(now())
+  participants Participant[]
+}
+
+model Participant {
+  id             String          @id @default(cuid())
+  name           String
+  token          String          @unique @default(cuid())
+  group          Group           @relation(fields: [groupId], references: [id])
+  groupId        String
+  assignedTo     Participant?    @relation("Assignment", fields: [assignedToId], references: [id])
+  assignedToId   String?         @unique
+  assignedFrom   Participant?    @relation("Assignment")
+  wishlistItems  WishlistItem[]
+}
+
+model WishlistItem {
+  id            String       @id @default(cuid())
+  title         String
+  link          String?
+  price         String?
+  priority      Priority     @default(MEDIUM)
+  participant   Participant  @relation(fields: [participantId], references: [id])
+  participantId String
+  createdAt     DateTime     @default(now())
+}

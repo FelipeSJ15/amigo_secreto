@@ -1,11 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BASE_PATH } from "@/lib/basePath";
 
 export default function CreateGroupPage() {
-  const router = useRouter();
   const [name, setName] = useState("");
   const [participants, setParticipants] = useState(["", "", ""]);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +50,7 @@ export default function CreateGroupPage() {
     }
 
     const { group } = await res.json();
-    router.push(`/admin/${group.id}`);
+    window.location.href = `${BASE_PATH}/admin/${group.id}`;
   }
 
   return (

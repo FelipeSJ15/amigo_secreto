@@ -1,7 +1,5 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
-  basePath: "/p2p_dev",
-};
+const nextConfig: NextConfig = {};
 
 export default nextConfig;

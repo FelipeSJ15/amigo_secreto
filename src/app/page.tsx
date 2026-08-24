@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BASE_PATH } from "@/lib/basePath";
 import { addMyGroup, getMyGroups, type MyGroup } from "@/lib/myGroups";
 
 export default function CreateGroupPage() {
@@ -47,7 +46,7 @@ export default function CreateGroupPage() {
     }
 
     setSubmitting(true);
-    const res = await fetch(`${BASE_PATH}/api/groups`, {
+    const res = await fetch("/api/groups", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: name.trim(), participantNames }),
@@ -84,7 +83,7 @@ export default function CreateGroupPage() {
             {myGroups.map((g) => (
               <a
                 key={g.id}
-                href={`${BASE_PATH}/admin/${g.id}`}
+                href={`/admin/${g.id}`}
                 className="flex items-center justify-between border-2 border-border-hard bg-surface px-3 py-2 text-sm shadow-[3px_3px_0_#000] transition active:translate-x-0.5 active:translate-y-0.5"
               >
                 <span>{g.name}</span>

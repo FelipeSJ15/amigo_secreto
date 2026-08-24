@@ -2,7 +2,6 @@
 
 import { use, useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
-import { BASE_PATH } from "@/lib/basePath";
 
 type Participant = {
   id: string;
@@ -21,7 +20,7 @@ type Group = {
 const AVATAR_COLORS = ["bg-accent-magenta", "bg-accent-cyan", "bg-accent-yellow"];
 
 async function fetchGroup(groupId: string): Promise<Group> {
-  const res = await fetch(`${BASE_PATH}/api/groups/${groupId}`);
+  const res = await fetch(`/api/groups/${groupId}`);
   if (!res.ok) {
     throw new Error("Grupo no encontrado");
   }
@@ -114,7 +113,7 @@ export default function AdminPage({ params }: { params: Promise<{ groupId: strin
     }, SPIN_TICK_MS);
 
     const [res] = await Promise.all([
-      fetch(`${BASE_PATH}/api/groups/${groupId}/draw`, { method: "POST" }),
+      fetch(`/api/groups/${groupId}/draw`, { method: "POST" }),
       new Promise((resolve) => setTimeout(resolve, SPIN_DURATION_MS)),
     ]);
 
@@ -159,9 +158,7 @@ export default function AdminPage({ params }: { params: Promise<{ groupId: strin
         </p>
         <div className="flex flex-col gap-2">
           {group.participants.map((p, index) => {
-            const link = origin
-              ? `${origin}${BASE_PATH}/g/${p.token}`
-              : `${BASE_PATH}/g/${p.token}`;
+            const link = origin ? `${origin}/g/${p.token}` : `/g/${p.token}`;
             return (
               <div
                 key={p.id}

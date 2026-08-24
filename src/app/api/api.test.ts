@@ -1,31 +1,35 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import fs from "node:fs";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import path from "node:path";
 import { execSync } from "node:child_process";
 import type { NextRequest } from "next/server";
 
-const testDbPath = path.resolve(__dirname, "../../../prisma/test.db");
-process.env.DATABASE_URL = `file:${testDbPath}`;
+// These are integration tests against a real Postgres database. Point
+// TEST_DATABASE_URL (falling back to DATABASE_URL) at a disposable Postgres
+// instance to run them; the whole suite is skipped when none is reachable
+// (e.g. a plain local checkout with no Postgres running).
+const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
+process.env.DATABASE_URL = testDatabaseUrl;
 
-beforeAll(() => {
-  if (fs.existsSync(testDbPath)) fs.rmSync(testDbPath);
-  execSync("npx prisma migrate deploy", {
-    cwd: path.resolve(__dirname, "../../.."),
-    env: { ...process.env, DATABASE_URL: `file:${testDbPath}` },
-    stdio: "ignore",
-  });
-});
+let dbAvailable = false;
+if (testDatabaseUrl) {
+  try {
+    execSync("npx prisma db push --skip-generate --accept-data-loss", {
+      cwd: path.resolve(__dirname, "../../.."),
+      env: { ...process.env, DATABASE_URL: testDatabaseUrl },
+      stdio: "ignore",
+    });
+    dbAvailable = true;
+  } catch {
+    dbAvailable = false;
+  }
+}
 
 const { prisma } = await import("@/lib/db");
 
 afterAll(async () => {
   await prisma.$disconnect();
-  try {
-    if (fs.existsSync(testDbPath)) fs.rmSync(testDbPath);
-  } catch {
-    // Windows may keep a brief file lock after disconnect; leftover test.db is harmless.
-  }
 });
+
 const { POST: createGroup } = await import("./groups/route");
 const { GET: getGroup } = await import("./groups/[groupId]/route");
 const { POST: drawGroup } = await import("./groups/[groupId]/draw/route");
@@ -37,6 +41,7 @@ const {
 } = await import("./participants/[token]/wishlist/[itemId]/route");
 
 beforeEach(async () => {
+  if (!dbAvailable) return;
   await prisma.wishlistItem.deleteMany();
   await prisma.participant.updateMany({ data: { assignedToId: null } });
   await prisma.participant.deleteMany();
@@ -54,7 +59,7 @@ function getRequest(): NextRequest {
   return new Request("http://localhost") as unknown as NextRequest;
 }
 
-describe("groups API", () => {
+describe.skipIf(!dbAvailable)("groups API", () => {
   it("creates a group with participants and unique tokens", async () => {
     const res = await createGroup(
       jsonRequest({ name: "Navidad 2026", participantNames: ["Ana", "Beto", "Caro"] }),
@@ -121,7 +126,7 @@ describe("groups API", () => {
   });
 });
 
-describe("participant + wishlist API", () => {
+describe.skipIf(!dbAvailable)("participant + wishlist API", () => {
   it("returns 404 for an invalid token", async () => {
     const res = await getParticipant(getRequest(), {
       params: Promise.resolve({ token: "bad-token" }),
